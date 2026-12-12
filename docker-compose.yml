@@ -1,0 +1,33 @@
+services:
+  request:
+    container_name: request
+    image: ghcr.io/vhye76/request:latest
+    build: .
+    restart: unless-stopped
+
+    environment:
+      PUID: 1000
+      PGID: 1000
+      CONFIG_DIR: /config
+      LIBRARY_MOVIES: /library/movies
+      LIBRARY_TV: /library/tv
+      CERT_DIR: /certs
+      TLS_CERT_FILE: fullchain.pem
+      TLS_KEY_FILE: privkey.pem
+      TLS_HOSTNAMES: localhost,127.0.0.1
+      WEB_PORT: 443
+      LOG_LEVEL: info
+
+    volumes:
+      - ${CONFIG_PATH:?set CONFIG_PATH in .env}:/config
+      - ${MOVIES_PATH:?set MOVIES_PATH in .env}:/library/movies:ro
+      - ${TV_PATH:?set TV_PATH in .env}:/library/tv:ro
+
+    ports:
+      - "${HOST_PORT:?set HOST_PORT in .env}:443"
+
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

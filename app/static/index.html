@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161a">
+<title>Request</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  :root {
+    --bg: #14161a; --panel: #1c1f26; --line: #2c313b;
+    --ink: #e7eaf0; --soft: #c9cfda; --dim: #98a2b3; --accent: #6ea8fe;
+    --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+               font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;
+               -webkit-text-size-adjust: 100%; }
+  header { padding: 20px 20px 12px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0 0 14px; font-size: 22px; font-weight: 650; letter-spacing: .01em; }
+  .search { display: block; }
+  .search span { display: block; font-size: 13px; color: var(--dim); margin-bottom: 6px; }
+  .box { position: relative; }
+  .box svg { position: absolute; left: 14px; top: 14px; width: 20px; height: 20px; pointer-events: none; }
+  input[type=search] { width: 100%; height: 48px; padding: 0 14px 0 44px; border-radius: 12px;
+                       border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+                       font: inherit; font-size: 17px; -webkit-appearance: none; appearance: none; }
+  input[type=search]::placeholder { color: var(--dim); }
+  input[type=search]:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+  input[type=search]:disabled { opacity: .5; }
+  main { padding: 8px 0 32px; }
+  .note { margin: 32px 20px; text-align: center; color: var(--dim); font-size: 15px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .row { width: 100%; display: flex; align-items: center; gap: 14px; padding: 10px 20px; min-height: 92px;
+         background: none; border: 0; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+  .row:hover, .row:focus-visible { background: #232833; outline: none; }
+  .thumb { flex: 0 0 auto; width: 48px; height: 72px; border-radius: 6px; background: #262b35; object-fit: cover; }
+  .info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .info b { font-size: 17px; font-weight: 600; line-height: 1.25; }
+  .info small { font-size: 14px; color: var(--dim); }
+  .badge { flex: 0 0 auto; font-size: 11px; font-weight: 600; letter-spacing: .06em; padding: 3px 8px;
+           border-radius: 99px; border: 1px solid var(--line); color: var(--accent); }
+  .badge.tv { color: var(--warn); }
+  #card { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column; }
+  #card[hidden] { display: none; }
+  .bar { padding: 12px 8px; border-bottom: 1px solid var(--line); padding-top: max(12px, env(safe-area-inset-top)); }
+  .back { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; background: none; border: 0;
+          color: var(--accent); font: inherit; font-size: 16px; cursor: pointer; }
+  .back svg { width: 20px; height: 20px; }
+  .body { flex: 1 1 auto; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .poster { align-self: center; width: 160px; height: 240px; border-radius: 10px; background: #262b35; object-fit: cover; }
+  .poster.blank { display: flex; align-items: flex-end; padding: 12px; font-weight: 650; font-size: 18px; line-height: 1.15; }
+  .head h2 { margin: 0 0 6px; font-size: 24px; font-weight: 650; line-height: 1.2; }
+  .head p { margin: 0; }
+  .head .genres { font-size: 14px; color: var(--dim); margin-top: 6px; }
+  .overview { margin: 0; font-size: 15px; line-height: 1.55; color: var(--soft); }
+  .hint { margin: 0; font-size: 13px; color: var(--dim); }
+  .foot { padding: 12px 20px; padding-bottom: max(28px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  .go { width: 100%; height: 52px; border-radius: 12px; border: 0; background: var(--accent); color: #0b1220;
+        font: inherit; font-size: 17px; font-weight: 700; letter-spacing: .04em; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .go:disabled { cursor: default; }
+  .go.done { border: 1px solid #235b3a; background: #13261b; color: var(--ok); }
+  .go svg { width: 20px; height: 20px; }
+  .owned { margin: 0; height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px;
+           font-size: 17px; font-weight: 700; letter-spacing: .04em; color: var(--ok); }
+  .owned[hidden] { display: none; }
+  .owned svg { width: 20px; height: 20px; }
+  .info .have { color: var(--ok); }
+  .err { margin: 8px 0 0; font-size: 14px; color: var(--bad); min-height: 0; }
+  .err:empty { display: none; }
+  .act { width: 100%; display: flex; flex-direction: column; align-items: stretch; }
+  @media (min-width: 720px) {
+    header, main { max-width: 760px; margin: 0 auto; }
+    header { border-bottom: 0; padding-top: 32px; }
+    main ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 20px; }
+    .row { min-height: 0; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+    .thumb { width: 44px; height: 66px; }
+    #card { background: rgba(8, 9, 12, .72); align-items: center; justify-content: flex-start; padding: 96px 24px 24px; }
+    .sheet { position: relative; width: 100%; max-width: 680px; max-height: calc(100vh - 120px); display: flex; flex-direction: column;
+             background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 48px rgba(0,0,0,.5); }
+    .bar { position: absolute; top: 6px; right: 6px; border: 0; padding: 0; z-index: 1; }
+    .back { width: 40px; height: 40px; padding: 0; justify-content: center; color: var(--dim); }
+    .back .lbl, .back .chev { display: none; }
+    .back .x { display: block; }
+    .body { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 24px; padding: 24px 24px 8px; }
+    .poster { align-self: flex-start; width: 200px; height: 300px; flex: 0 0 200px; }
+    .text { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding-right: 24px; }
+    .foot { border-top: 0; padding: 8px 24px 24px; display: flex; justify-content: flex-end; }
+    .act { align-items: flex-end; }
+    .go { width: auto; height: 44px; padding: 0 28px; font-size: 15px; border-radius: 10px; }
+    .owned { height: 44px; font-size: 15px; }
+  }
+  /*----- on a phone the dialog box dissolves, so its three parts fill the full-screen card directly */
+  @media (max-width: 719px) {
+    .sheet { display: contents; }
+    .text { display: flex; flex-direction: column; gap: 16px; }
+    .back .x { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Request</h1>
+  <label class="search">
+    <span>Search movies and TV shows</span>
+    <span class="box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#98a2b3" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="search" id="q" placeholder="Title" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="100">
+    </span>
+  </label>
+</header>
+<main>
+  <p class="note" id="note" hidden></p>
+  <ul id="results"></ul>
+</main>
+
+<div id="card" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="c-title">
+    <div class="bar">
+      <button class="back" id="close" aria-label="Back">
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        <svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        <span class="lbl">Back</span>
+      </button>
+    </div>
+    <div class="body">
+      <div id="c-poster"></div>
+      <div class="text">
+        <div class="head">
+          <h2 id="c-title"></h2>
+          <p id="c-meta"></p>
+          <p class="genres" id="c-genres"></p>
+        </div>
+        <p class="overview" id="c-overview"></p>
+        <p class="hint" id="c-hint" hidden>A TV request covers the whole show.</p>
+      </div>
+    </div>
+    <div class="foot">
+      <div class="act">
+        <button class="go" id="go">Request</button>
+        <p class="owned" id="owned" hidden></p>
+        <p class="err" id="c-err"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+
+let RESULTS = [];
+let CURRENT = null;
+let TIMER = null;
+let SEQ = 0;
+//----- titles requested in this page load;  the server keeps no per-visitor state.
+const REQUESTED = new Set();
+
+function note(text) { $("note").textContent = text || ""; $("note").hidden = !text; }
+
+function poster(name, cls, title) {
+  if (!name) return `<div class="${cls} blank">${cls === "poster" ? esc(title) : ""}</div>`;
+  return `<img class="${cls}" src="/api/poster/${encodeURIComponent(name)}" alt="" loading="lazy">`;
+}
+
+function render() {
+  $("results").innerHTML = RESULTS.map((r, i) => `<li><button class="row" data-i="${i}">
+      ${poster(r.poster, "thumb")}
+      <span class="info"><b>${esc(r.title)}</b><small>${esc(r.year || "")}${r.in_library ? `${r.year ? " · " : ""}<span class="have">In library</span>` : ""}</small></span>
+      <span class="badge ${r.kind === "tv" ? "tv" : ""}">${r.kind === "tv" ? "TV" : "MOVIE"}</span>
+    </button></li>`).join("");
+}
+
+async function search() {
+  const q = $("q").value.trim();
+  const seq = ++SEQ;
+  if (!q) { RESULTS = []; render(); note(""); return; }
+  let res, data = {};
+  try {
+    res = await fetch("/api/search?q=" + encodeURIComponent(q));
+    data = await res.json();
+  } catch (e) {
+    if (seq === SEQ) note("The search did not answer;  try again.");
+    return;
+  }
+  //----- an answer to an older keystroke is dropped, so a slow search cannot overwrite a newer one.
+  if (seq !== SEQ) return;
+  if (res.status === 409) { closed(); return; }
+  if (!res.ok) { RESULTS = []; render(); note(data.error || "The search failed;  try again."); return; }
+  RESULTS = data.results || [];
+  render();
+  note(RESULTS.length ? "" : "No movies or shows match that title.");
+}
+
+function closed() {
+  RESULTS = []; render();
+  $("q").disabled = true;
+  note("Requests aren't open yet.");
+}
+
+function key(kind, id) { return kind + ":" + id; }
+
+function setButton() {
+  const owned = !!(CURRENT && CURRENT.in_library);
+  $("go").hidden = owned;
+  $("owned").hidden = !owned;
+  $("owned").innerHTML = owned ? CHECK + "Already in the library" : "";
+  if (owned) return;
+  const done = CURRENT && REQUESTED.has(key(CURRENT.kind, CURRENT.tmdb_id));
+  $("go").disabled = !!done;
+  $("go").className = "go" + (done ? " done" : "");
+  $("go").innerHTML = done ? CHECK + "Requested" : "Request";
+}
+
+function meta(c) {
+  const parts = [];
+  if (c.year) parts.push(c.year);
+  parts.push(c.kind === "tv" ? "TV" : "Movie");
+  if (c.kind === "movie" && c.runtime) parts.push(Math.floor(c.runtime / 60) ? `${Math.floor(c.runtime / 60)}h ${c.runtime % 60}m` : `${c.runtime}m`);
+  if (c.kind === "tv" && c.seasons) parts.push(c.seasons + (c.seasons === 1 ? " season" : " seasons"));
+  if (c.kind === "tv" && c.status) parts.push(c.status);
+  return parts.join(" · ");
+}
+
+async function open(i) {
+  const r = RESULTS[i];
+  if (!r) return;
+  CURRENT = { kind: r.kind, tmdb_id: r.tmdb_id, in_library: !!r.in_library };
+  $("c-title").textContent = r.title;
+  $("c-meta").textContent = [r.year, r.kind === "tv" ? "TV" : "Movie"].filter(Boolean).join(" · ");
+  $("c-genres").textContent = "";
+  $("c-overview").textContent = "";
+  $("c-poster").innerHTML = poster(r.poster, "poster", r.title);
+  $("c-hint").hidden = r.kind !== "tv";
+  $("c-err").textContent = "";
+  setButton();
+  $("card").hidden = false;
+  document.body.style.overflow = "hidden";
+  $("close").focus();
+  try {
+    const res = await fetch(`/api/title/${r.kind}/${r.tmdb_id}`);
+    const c = await res.json();
+    //----- the card may have been closed or switched to another title while the details loaded.
+    if (!CURRENT || CURRENT.tmdb_id !== r.tmdb_id || CURRENT.kind !== r.kind) return;
+    if (!res.ok) { $("c-err").textContent = c.error || "Could not load the details."; return; }
+    $("c-title").textContent = c.title;
+    $("c-meta").textContent = meta(c);
+    $("c-genres").textContent = (c.genres || []).join(", ");
+    $("c-overview").textContent = c.overview || "";
+    $("c-poster").innerHTML = poster(c.poster, "poster", c.title);
+    CURRENT.in_library = !!c.in_library;
+    setButton();
+  } catch (e) {
+    $("c-err").textContent = "Could not load the details.";
+  }
+}
+
+function close() {
+  $("card").hidden = true;
+  document.body.style.overflow = "";
+  CURRENT = null;
+}
+
+async function request() {
+  if (!CURRENT) return;
+  const want = CURRENT;
+  $("go").disabled = true;
+  $("c-err").textContent = "";
+  let res, data = {};
+  try {
+    res = await fetch("/api/request", { method: "POST", headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({ kind: want.kind, tmdb_id: want.tmdb_id }) });
+    data = await res.json();
+  } catch (e) {
+    $("c-err").textContent = "The request did not go through;  try again.";
+    setButton();
+    return;
+  }
+  if (res.ok) REQUESTED.add(key(want.kind, want.tmdb_id));
+  else if (data.in_library) want.in_library = true;
+  else $("c-err").textContent = data.error || "The request did not go through;  try again.";
+  if (CURRENT === want) setButton();
+}
+
+$("q").addEventListener("input", () => { clearTimeout(TIMER); TIMER = setTimeout(search, 300); });
+$("q").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { clearTimeout(TIMER); search(); $("q").blur(); } });
+$("results").addEventListener("click", (ev) => { const b = ev.target.closest(".row"); if (b) open(Number(b.dataset.i)); });
+$("close").addEventListener("click", close);
+$("go").addEventListener("click", request);
+$("card").addEventListener("click", (ev) => { if (ev.target === $("card")) close(); });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("card").hidden) close(); });
+
+(async () => {
+  try {
+    const s = await (await fetch("/api/open")).json();
+    if (!s.open) { closed(); return; }
+  } catch (e) {}
+  $("q").focus();
+})();
+</script>
+</body>
+</html>

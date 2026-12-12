@@ -1,0 +1,12 @@
+.git/
+.github/
+.gitignore
+.dockerignore
+README.md
+CLAUDE.md
+LICENSE
+docker-compose.yml
+.env
+.env.example
+**/__pycache__/
+**/*.py[cod]
