@@ -13,6 +13,7 @@ def words(text):
     return WORD.findall(text.lower().replace("&", " and "))
 
 
+#----- a title made only of filler words keeps them, so it still has words to compare.
 def key_words(text):
     found = words(text)
     kept = [w for w in found if w not in FILLER]
@@ -28,6 +29,7 @@ def variants(query):
     return out
 
 
+#----- the best of whole-string similarity and the share of query words the title contains;  word coverage alone never reaches an exact match.
 def score(query, *titles):
     wanted = key_words(query)
     if not wanted:

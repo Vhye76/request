@@ -1,6 +1,6 @@
 # request
 
-A small family media request site.  Anyone on the network searches TMDb for a movie or TV show, opens a title card and taps Request.  Requests land in a SQLite database that the admin tracks at '/admin', marking each one Done once the title is bought.
+A small family media request site.  Anyone on the network searches TMDb for a movie or TV show, opens a title card and taps Request.  Requests land in a SQLite database that the admin tracks at '/admin', and each one goes Done on its own once the title shows up in the library.
 
 The request page is open, mobile friendly and asks for no name.  '/admin' is desktop only and sits behind an optional login:  password, TOTP authenticator, or both, the same model procrustes uses.
 
@@ -9,11 +9,11 @@ The request page is open, mobile friendly and asks for no name.  '/admin' is des
 | Path | What it is | Session |
 | --- | --- | --- |
 | '/' | The request page:  search, title card, Request | never needed |
-| '/admin' | Open, Done and All requests, with Done and Reopen per row | required while authentication is on |
+| '/admin' | Open, Done and All requests;  read only, since completion is automatic | required while authentication is on |
 | '/admin/settings' | The TMDb API key | required while authentication is on |
 | '/admin/account' | Authentication switch, session lifetime, login mode, password, authenticator, users | required while authentication is on |
 
-A TV request covers the whole show.  A second request for a title that already has an Open request adds nothing and still answers "Requested".  A Done title can be requested again, which opens a new request.  Requesters never see a request's status.
+A TV request covers the whole show.  A title with an Open request shows "Requested" on its card for everyone, and a second request for it adds nothing.  A title in the library shows "Already in the library" in place of the Request button.
 
 ## Running it
 
@@ -53,7 +53,7 @@ Container values, set in 'docker-compose.yml' or with '-e' on 'docker run':
 
 ## Libraries
 
-The movie and TV libraries are mounted read only and nothing writes to them.  The site lists each library's top-level folder names and reads the procrustes id tags in them, 'Title (Year) [tmdbid-N]' and '[tvdbid-N]';  a title already held shows "Already in the library" in place of the Request button, and its search result is marked "In library".  The listing is kept in memory and refreshed at most once a minute, so a newly added title shows within a minute.  A folder without either tag is not recognized.  Each library is optional:  to leave one out, remove both its mount and its 'LIBRARY_*' line.  A 'LIBRARY_*' line naming a path that is not a directory inside the container stops it at startup.  Docker creates an empty directory for a host path that does not exist, and that passes the check, so a mistyped host path shows up only as an empty library.
+The movie and TV libraries are mounted read only and nothing writes to them.  The site lists each library's top-level folder names and reads the procrustes id tags in them, 'Title (Year) [tmdbid-N]' and '[tvdbid-N]';  a title already held shows "Already in the library" in place of the Request button, and its search result is marked "In library".  The listing is kept in memory, taken at startup and again every hour.  After each listing, every Open request whose title is now in the library goes to Done;  a TV request is also matched by the show's TVDB id, looked up from TMDb.  A newly added title is recognized at the next hourly listing or a restart.  A folder without either tag is not recognized.  Each library is optional:  to leave one out, remove both its mount and its 'LIBRARY_*' line.  A 'LIBRARY_*' line naming a path that is not a directory inside the container stops it at startup.  Docker creates an empty directory for a host path that does not exist, and that passes the check, so a mistyped host path shows up only as an empty library.
 
 ## docker run
 
@@ -100,7 +100,7 @@ The site serves HTTPS only, with no HTTP listener.  To supply a certificate, mou
 
 ## Logs
 
-Logs go to stdout ('docker logs request') and to '/config/logs/request.log'.  At 'info' the startup prints every container value, one line per mounted library ('library movie mounted at /library/movies') or 'no library is mounted', the stored settings, and warnings for a self-signed certificate, authentication switched off, no admin account yet, or no TMDb key.  After that, each request opened or repeated, each Done or Reopen with who did it, each setting change, and each login.  'debug' adds every TMDb call, cache hit and HTTP request line.
+Logs go to stdout ('docker logs request') and to '/config/logs/request.log'.  At 'info' the startup prints every container value, one line per mounted library ('library movie mounted at /library/movies') or 'no library is mounted', the stored settings, and warnings for a self-signed certificate, authentication switched off, no admin account yet, or no TMDb key.  After that, each request opened or repeated, the library id counts at each hourly listing, each request that goes Done when its title is found in the library, each setting change, and each login.  'debug' adds every TMDb call, cache hit and HTTP request line.
 
 ## API
 
@@ -111,8 +111,8 @@ Open without a session:
 | GET | '/api/health' | | '{"ok": true, "version": ...}' |
 | GET | '/api/open' | | '{"open": bool}', whether a TMDb key is set |
 | GET | '/api/search' | 'q', 1 to 100 characters | '{"results": [{kind, tmdb_id, title, year, poster, in_library}]}';  409 with no key.  The query is searched as typed and again with filler words ('the', 'and', 'in', 'of' and similar) removed, and the merged results are ranked by how closely each title matches |
-| GET | '/api/title/<kind>/<tmdb_id>' | | the card:  title, year, overview, genres, poster, and runtime or seasons and status |
-| POST | '/api/request' | '{"kind", "tmdb_id"}' | '{"ok": true, "requested": true}' |
+| GET | '/api/title/<kind>/<tmdb_id>' | | the card:  title, year, overview, genres, poster, runtime or seasons and status, 'in_library', and 'requested' when the title has an Open request |
+| POST | '/api/request' | '{"kind", "tmdb_id"}' | '{"ok": true, "requested": true}';  409 when the title is in the library |
 | GET | '/api/poster/<file>' | | the image, fetched from TMDb and cached |
 | GET | '/api/login' | | '{"enabled", "setup"}' |
 | POST | '/api/setup', '/api/setup/totp', '/api/login' | | first run and sign in |
@@ -123,8 +123,6 @@ Behind the session while authentication is on:
 | --- | --- | --- |
 | GET | '/api/status' | |
 | GET | '/api/admin/requests' | 'status' of 'open', 'done' or 'all' |
-| POST | '/api/admin/requests/<id>/done' | |
-| POST | '/api/admin/requests/<id>/reopen' | |
 | GET, POST | '/api/settings' | '{"set": {...}}' or '{"reset": [...]}' |
 | GET | '/api/account' | |
 | POST | '/api/logout', '/api/account/...', '/api/users', '/api/users/<name>/delete' | |
@@ -151,6 +149,8 @@ app/
   store.py         SQLite store
   settings.py      stored settings
   tmdb.py          TMDb client, caches, posters
+  match.py         filler-word query variants and title ranking
+  library.py       library id listing and the hourly sweep that completes requests
   auth.py          passwords, TOTP, sessions, lockout
   tls.py           certificate resolution and generation
   runner.py        subprocess helper for openssl

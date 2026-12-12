@@ -8,7 +8,6 @@ log = logging.getLogger("store")
 
 OPEN = "open"
 DONE = "done"
-STATUSES = (OPEN, DONE)
 KINDS = ("movie", "tv")
 
 SCHEMA = """
@@ -54,10 +53,6 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 """
-
-
-class Conflict(ValueError):
-    pass
 
 
 class Store:
@@ -130,26 +125,19 @@ class Store:
                 out[row["status"]] = row["n"]
             return out
 
-    def request_set_status(self, request_id, status):
-        if status not in STATUSES:
-            raise ValueError("status must be one of %s" % ", ".join(STATUSES))
+    def request_pending(self, kind, tmdb_id):
         with self._lock:
-            row = self._db.execute("SELECT * FROM requests WHERE id = ?", (request_id,)).fetchone()
-            if row is None:
-                return None
-            if row["status"] == status:
-                return dict(row)
-            completed = time.time() if status == DONE else None
-            #----- a reopen collides with the partial unique index when the title already has a newer open request.
-            try:
-                self._db.execute(
-                    "UPDATE requests SET status = ?, completed_at = ? WHERE id = ?", (status, completed, request_id)
-                )
-            except sqlite3.IntegrityError:
-                self._db.rollback()
-                raise Conflict("this title already has an open request")
+            return self._open_row(kind, tmdb_id) is not None
+
+    #----- false when the row is gone or already done, so a completion is logged once.
+    def request_done(self, request_id):
+        with self._lock:
+            cur = self._db.execute(
+                "UPDATE requests SET status = 'done', completed_at = ? WHERE id = ? AND status = 'open'",
+                (time.time(), request_id),
+            )
             self._db.commit()
-            return dict(self._db.execute("SELECT * FROM requests WHERE id = ?", (request_id,)).fetchone())
+            return cur.rowcount == 1
 
     #----- Settings
     def settings_all(self):

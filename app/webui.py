@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import VERSION
-from . import auth as authmod, store as storemod, tls as tlsmod, tmdb
+from . import auth as authmod, tls as tlsmod, tmdb
 from .settings import SettingsError
 
 log = logging.getLogger("webui")
@@ -216,6 +216,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._provider_failure(exc)
         card.pop("poster_path", None)
         card["in_library"] = self.app.library.holds(kind, card["tmdb_id"], card.get("tvdb_id"))
+        card["requested"] = self.app.store.request_pending(kind, card["tmdb_id"])
         card.pop("tvdb_id", None)
         return self._json(200, card)
 
@@ -262,19 +263,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(400, {"errors": exc.errors})
             except ValueError as exc:
                 return self._json(400, {"error": str(exc)})
-        m = path.split("/")
-        if len(m) == 6 and m[1] == "api" and m[2] == "admin" and m[3] == "requests" and m[5] in ("done", "reopen"):
-            try:
-                request_id = int(m[4])
-            except ValueError:
-                return self._json(400, {"error": "bad request id"})
-            try:
-                row = self.app.set_status(request_id, m[5], user)
-            except storemod.Conflict as exc:
-                return self._json(409, {"error": str(exc)})
-            if row is None:
-                return self._json(404, {"error": "no such request"})
-            return self._json(200, {"ok": True, "request": row})
         return self._json(404, {"error": "not found"})
 
     def _request(self, body):
@@ -401,16 +389,6 @@ class WebUI:
             log.info("request %d opened for %s tmdb %d from %s", row["id"], label, card["tmdb_id"], address)
         else:
             log.info("request %d already open for %s, asked again from %s", row["id"], label, address)
-        return row
-
-    def set_status(self, request_id, action, user):
-        actor = (user or {}).get("username") or "operator"
-        status = storemod.DONE if action == "done" else storemod.OPEN
-        row = self.store.request_set_status(request_id, status)
-        if row is not None:
-            log.info("request %d %s %s (%s) marked %s by %s", request_id, row["kind"], row["title"],
-                     row["year"] or "no year", status, actor)
-            row = _public_request(row)
         return row
 
     def change_settings(self, body, user=None):

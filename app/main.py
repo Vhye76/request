@@ -99,6 +99,7 @@ def main():
     signal.signal(signal.SIGINT, handle_signal)
 
     ui.start()
+    library.start(store, client, shutdown)
     log.info("ready")
     shutdown.wait()
     ui.stop()

@@ -180,6 +180,7 @@ class Client:
                     "_score": match.score(query, title, original),
                     "_order": (rank, position),
                 }
+        #----- equal scores keep TMDb's order, the as-typed query's results first.
         ranked = sorted(found.values(), key=lambda r: (-round(r["_score"], 2), r["_order"]))[:SEARCH_LIMIT]
         for row in ranked:
             del row["_score"], row["_order"]

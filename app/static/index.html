@@ -54,7 +54,6 @@
   .head p { margin: 0; }
   .head .genres { font-size: 14px; color: var(--dim); margin-top: 6px; }
   .overview { margin: 0; font-size: 15px; line-height: 1.55; color: var(--soft); }
-  .hint { margin: 0; font-size: 13px; color: var(--dim); }
   .foot { padding: 12px 20px; padding-bottom: max(28px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
   .go { width: 100%; height: 52px; border-radius: 12px; border: 0; background: var(--accent); color: #0b1220;
         font: inherit; font-size: 17px; font-weight: 700; letter-spacing: .04em; cursor: pointer;
@@ -65,6 +64,8 @@
   .owned { margin: 0; height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px;
            font-size: 17px; font-weight: 700; letter-spacing: .04em; color: var(--ok); }
   .owned[hidden] { display: none; }
+  /*----- '.go' sets display, which would otherwise override the hidden attribute */
+  .go[hidden] { display: none; }
   .owned svg { width: 20px; height: 20px; }
   .info .have { color: var(--ok); }
   .err { margin: 8px 0 0; font-size: 14px; color: var(--bad); min-height: 0; }
@@ -133,7 +134,6 @@
           <p class="genres" id="c-genres"></p>
         </div>
         <p class="overview" id="c-overview"></p>
-        <p class="hint" id="c-hint" hidden>A TV request covers the whole show.</p>
       </div>
     </div>
     <div class="foot">
@@ -156,7 +156,7 @@ let RESULTS = [];
 let CURRENT = null;
 let TIMER = null;
 let SEQ = 0;
-//----- titles requested in this page load;  the server keeps no per-visitor state.
+//----- titles requested in this page load, shown as requested before the card's own answer arrives.
 const REQUESTED = new Set();
 
 function note(text) { $("note").textContent = text || ""; $("note").hidden = !text; }
@@ -209,7 +209,7 @@ function setButton() {
   $("owned").hidden = !owned;
   $("owned").innerHTML = owned ? CHECK + "Already in the library" : "";
   if (owned) return;
-  const done = CURRENT && REQUESTED.has(key(CURRENT.kind, CURRENT.tmdb_id));
+  const done = CURRENT && (CURRENT.requested || REQUESTED.has(key(CURRENT.kind, CURRENT.tmdb_id)));
   $("go").disabled = !!done;
   $("go").className = "go" + (done ? " done" : "");
   $("go").innerHTML = done ? CHECK + "Requested" : "Request";
@@ -234,7 +234,6 @@ async function open(i) {
   $("c-genres").textContent = "";
   $("c-overview").textContent = "";
   $("c-poster").innerHTML = poster(r.poster, "poster", r.title);
-  $("c-hint").hidden = r.kind !== "tv";
   $("c-err").textContent = "";
   setButton();
   $("card").hidden = false;
@@ -252,6 +251,7 @@ async function open(i) {
     $("c-overview").textContent = c.overview || "";
     $("c-poster").innerHTML = poster(c.poster, "poster", c.title);
     CURRENT.in_library = !!c.in_library;
+    CURRENT.requested = !!c.requested;
     setButton();
   } catch (e) {
     $("c-err").textContent = "Could not load the details.";

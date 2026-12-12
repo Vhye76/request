@@ -18,9 +18,9 @@ The request page and its API are open by design:  '/', '/api/open', '/api/search
 
 A request stores a snapshot of TMDb's title, year, overview and poster path taken by the server at request time;  'POST /api/request' accepts only 'kind' and 'tmdb_id', so the stored fields cannot come from the page.  '/admin' never calls TMDb to list requests.
 
-At most one Open request exists per title, enforced by the partial unique index 'requests_open' on '(kind, tmdb_id) WHERE status = 'open''.  A repeat request answers the same result and adds no row.  Reopening a Done request while the title has another Open request answers 409.  Nothing deletes a request.
+At most one Open request exists per title, enforced by the partial unique index 'requests_open' on '(kind, tmdb_id) WHERE status = 'open''.  A repeat request answers the same result and adds no row.  Nothing deletes a request.
 
-Status is 'open' or 'done', and no requester-facing route exposes it.
+Status is 'open' or 'done'.  A request goes Done only when the library sweep finds its title;  '/admin' is read only and no route changes a status.  The title card exposes whether an Open request exists, and nothing else about requests reaches the request page.
 
 ## TMDb
 
@@ -28,7 +28,7 @@ The key lives in the settings table, set on '/admin/settings' and checked with '
 
 ## Libraries
 
-'LIBRARY_MOVIES' and 'LIBRARY_TV' name read-only library mounts, each optional, read by 'config.Config' and stopping startup when set to a path that is not a directory.  'library.Library' lists only the top-level folder names, reads the '[tmdbid-N]' and '[tvdbid-N]' tags procrustes writes into them, and holds the ids in memory, relisting at most once every 'RESCAN_SECONDS'.  A title whose id is held shows "Already in the library" in place of the Request button, and 'POST /api/request' answers 409 for it.  A folder with neither tag is never matched.  The container never writes to a library:  the read-only mount is the guarantee, and the entrypoint never chowns them.
+'LIBRARY_MOVIES' and 'LIBRARY_TV' name read-only library mounts, each optional, read by 'config.Config' and stopping startup when set to a path that is not a directory.  'library.Library' lists only the top-level folder names, reads the '[tmdbid-N]' and '[tvdbid-N]' tags procrustes writes into them, and holds the ids in memory.  Its sweep thread lists at startup and every 'RESCAN_SECONDS', then moves each Open request whose title is held to Done;  a TV request is also matched by the TVDB id from 'client.details', so no tvdb id is stored.  A title whose id is held shows "Already in the library" in place of the Request button, and 'POST /api/request' answers 409 for it.  A folder with neither tag is never matched.  The container never writes to a library:  the read-only mount is the guarantee, and the entrypoint never chowns them.
 
 ## Store
 
